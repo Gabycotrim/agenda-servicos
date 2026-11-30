@@ -18,6 +18,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import br.ueg.trindade.agendaservicos.model.Cliente;
 import br.ueg.trindade.agendaservicos.service.ClienteService;
 
+import jakarta.validation.Valid;
+
 @CrossOrigin(origins = "http://localhost:5173")
 @RestController
 @RequestMapping("/api")
@@ -38,7 +40,7 @@ public class ClienteController {
 
     @PreAuthorize("hasAnyRole('Administrador', 'Atendente')")
     @PostMapping("/clientes")
-    public Cliente criar(@RequestBody Cliente cliente) {
+    public Cliente criar(@Valid @RequestBody Cliente cliente) {
         return clienteService.criar(cliente);
     }
 
@@ -46,7 +48,7 @@ public class ClienteController {
     @PutMapping("/clientes/{id}")
     public Cliente atualizar(
             @PathVariable Long id,
-            @RequestBody Cliente clienteAtualizado) {
+            @Valid @RequestBody Cliente clienteAtualizado) {
         return clienteService.atualizar(id, clienteAtualizado);
     }
 

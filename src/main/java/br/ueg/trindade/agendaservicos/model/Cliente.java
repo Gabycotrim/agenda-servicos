@@ -6,6 +6,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
 @Entity
 public class Cliente {
 
@@ -13,8 +17,17 @@ public class Cliente {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @NotBlank(message = "O nome do cliente é obrigatório.")
+    @Size(max = 100, message = "O nome deve ter no máximo 100 caracteres.")
     private String nome;
+
+    @NotBlank(message = "O telefone do cliente é obrigatório.")
+    @Size(max = 20, message = "O telefone deve ter no máximo 20 caracteres.")
     private String telefone;
+
+    @NotBlank(message = "O e-mail do cliente é obrigatório.")
+    @Email(message = "Informe um endereço de e-mail válido.")
+    @Size(max = 150, message = "O e-mail deve ter no máximo 150 caracteres.")
     private String email;
 
     public Cliente() {

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import api from "../services/api";
 import type { Cliente } from "../types/Cliente";
 import Botao from "./Botao";
+import axios from "axios";
 
 interface ClienteFormProps {
     onClienteSalvo: () => void;
@@ -25,6 +26,7 @@ function ClienteForm({
     const [telefone, setTelefone] = useState("");
     const [email, setEmail] = useState("");
     const [erros, setErros] = useState<ErrosFormulario>({});
+    const [erroServidor, setErroServidor] = useState("");
 
     useEffect(() => {
         if (clienteEditando) {
@@ -41,6 +43,7 @@ function ClienteForm({
         setTelefone("");
         setEmail("");
         setErros({});
+        setErroServidor("");
     }
 
     function validarFormulario(): boolean {
@@ -89,9 +92,17 @@ function ClienteForm({
 
             limparFormulario();
             onClienteSalvo();
-        } catch (erro) {
+        } catch (erro: unknown) {
             console.error("Erro ao salvar cliente:", erro);
-            alert("Não foi possível salvar o cliente.");
+
+            if (
+            axios.isAxiosError(erro) &&
+            typeof erro.response?.data === "string"
+            ) {
+            setErroServidor(erro.response.data);
+            } else {
+            setErroServidor("Não foi possível salvar o cliente.");
+            }
         }
     }
 
@@ -112,6 +123,7 @@ function ClienteForm({
                     onChange={(e) => {
                         setNome(e.target.value);
                         setErros((anterior) => ({ ...anterior, nome: "" }));
+                        setErroServidor("");
                     }}
                     placeholder="Digite o nome do cliente"
                     className="w-full rounded-md border border-gray-300 px-3 py-2"
@@ -132,6 +144,7 @@ function ClienteForm({
                     onChange={(e) => {
                         setTelefone(e.target.value);
                         setErros((anterior) => ({ ...anterior, telefone: "" }));
+                        setErroServidor("");
                     }}
                     placeholder="Ex.: (62) 99999-9999"
                     className="w-full rounded-md border border-gray-300 px-3 py-2"
@@ -152,6 +165,7 @@ function ClienteForm({
                     onChange={(e) => {
                         setEmail(e.target.value);
                         setErros((anterior) => ({ ...anterior, email: "" }));
+                        setErroServidor("");
                     }}
                     placeholder="Ex.: cliente@email.com"
                     className="w-full rounded-md border border-gray-300 px-3 py-2"
@@ -161,6 +175,11 @@ function ClienteForm({
                 )}
             </div>
 
+            {erroServidor && (
+                <p className="text-sm text-red-600" role="alert">
+                    {erroServidor}
+                </p>
+            )}
             <div className="flex flex-wrap gap-2">
                 <Botao type="submit">
                     {clienteEditando ? "Atualizar cliente" : "Cadastrar cliente"}
