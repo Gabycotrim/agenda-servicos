@@ -17,6 +17,7 @@ public class Servico {
     private String descricao;
     private Double preco;
     private Integer duracaoMinutos;
+    private String imagem;
 
     public Servico() {
     }
@@ -66,5 +67,13 @@ public class Servico {
 
     public void setDuracaoMinutos(Integer duracaoMinutos) {
         this.duracaoMinutos = duracaoMinutos;
+    }
+
+    public String getImagem() {
+        return imagem;
+    }
+
+    public void setImagem(String imagem) {
+        this.imagem = imagem;
     }
 }
