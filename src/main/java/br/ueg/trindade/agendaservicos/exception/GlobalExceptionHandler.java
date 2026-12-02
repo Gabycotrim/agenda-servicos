@@ -56,4 +56,8 @@ public class GlobalExceptionHandler {
                 .body(mensagens);
     }
 
+        @ExceptionHandler(ServicoVinculadoException.class)
+        public ResponseEntity<String> tratarServicoVinculado(ServicoVinculadoException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());
+        }
 }

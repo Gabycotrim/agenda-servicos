@@ -5,11 +5,16 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.Resource;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import br.ueg.trindade.agendaservicos.event.ImagemExclusaoEvent;
+import br.ueg.trindade.agendaservicos.event.ImagemRollbackEvent;
 import br.ueg.trindade.agendaservicos.exception.RecursoNaoEncontradoException;
+import br.ueg.trindade.agendaservicos.exception.ServicoVinculadoException;
 import br.ueg.trindade.agendaservicos.model.Servico;
 import br.ueg.trindade.agendaservicos.repository.ServicoRepository;
 
@@ -21,13 +26,16 @@ public class ServicoService {
 
     private final ServicoRepository servicoRepository;
     private final ImagemService imagemService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ServicoService(
             ServicoRepository servicoRepository,
-            ImagemService imagemService) {
+            ImagemService imagemService,
+            ApplicationEventPublisher eventPublisher) {
 
         this.servicoRepository = servicoRepository;
         this.imagemService = imagemService;
+        this.eventPublisher = eventPublisher;
     }
 
     public List<Servico> listarTodos() {
@@ -46,10 +54,10 @@ public class ServicoService {
         Servico servico = buscarPorId(id);
 
         if (servico.getImagem() == null
-            || servico.getImagem().isBlank()) {
+                || servico.getImagem().isBlank()) {
 
             throw new RecursoNaoEncontradoException(
-                "Este serviço não possui imagem cadastrada."
+                    "Este serviço não possui imagem cadastrada."
             );
         }
 
@@ -91,11 +99,13 @@ public class ServicoService {
     }
 
     // Atualização sem nova imagem
+    @Transactional
     public Servico atualizar(Long id, Servico servicoAtualizado) {
         return atualizar(id, servicoAtualizado, null);
     }
 
     // Atualização com possibilidade de substituir imagem
+    @Transactional
     public Servico atualizar(
             Long id,
             Servico servicoAtualizado,
@@ -116,63 +126,52 @@ public class ServicoService {
         String novaImagem = null;
 
         if (arquivo != null && !arquivo.isEmpty()) {
+
             novaImagem = imagemService.salvarImagem(arquivo);
+
+            eventPublisher.publishEvent(
+                    new ImagemRollbackEvent(novaImagem)
+            );
+
             servico.setImagem(novaImagem);
         }
 
-        Servico servicoSalvo;
+        Servico servicoSalvo = servicoRepository.save(servico);
 
-        try {
-            servicoSalvo = servicoRepository.save(servico);
-
-        } catch (RuntimeException e) {
-
-            if (novaImagem != null) {
-                try {
-                    imagemService.excluirImagem(novaImagem);
-                } catch (RuntimeException erroLimpeza) {
-                    e.addSuppressed(erroLimpeza);
-                }
-            }
-
-            throw e;
-        }
-
-        // Exclui a imagem anterior após salvar a atualização
+        // A imagem antiga só será excluída após o commit.
         if (novaImagem != null
                 && imagemAnterior != null
                 && !imagemAnterior.isBlank()) {
 
-            try {
-                imagemService.excluirImagem(imagemAnterior);
-
-            } catch (RuntimeException e) {
-                logger.warn(
-                        "Não foi possível excluir a imagem antiga: {}",
-                        imagemAnterior,
-                        e
-                );
-            }
+            eventPublisher.publishEvent(
+                    new ImagemExclusaoEvent(imagemAnterior)
+            );
         }
 
         return servicoSalvo;
     }
 
     // Exclusão do serviço e de sua imagem
+    @Transactional
     public void excluir(Long id) {
 
         Servico servico = buscarPorId(id);
 
+        String imagem = servico.getImagem();
+
+    if (servicoRepository.possuiAgendamentos(id)) {
+        throw new ServicoVinculadoException(
+            "Não é possível excluir este serviço, pois ele está vinculado a agendamentos existentes."
+        );
+    }
+
         servicoRepository.delete(servico);
 
-        try {
-            imagemService.excluirImagem(servico.getImagem());
+        // A imagem será removida somente após o commit.
+        if (imagem != null && !imagem.isBlank()) {
 
-        } catch (RuntimeException e) {
-            logger.warn(
-                    "Não foi possível excluir a imagem do serviço: {}",
-                    servico.getImagem(),
-                    e
+            eventPublisher.publishEvent(
+                    new ImagemExclusaoEvent(imagem)
             );
         }
     }

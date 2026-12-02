@@ -4,6 +4,7 @@ import ServicoList from "../components/ServicoList";
 import ServicoForm from "../components/ServicoForm";
 import api from "../services/api";
 import type { Servico } from "../types/Servico";
+import axios from "axios";
 
 function ServicosPage() {
     const [atualizarLista, setAtualizarLista] = useState(0);
@@ -36,9 +37,18 @@ function ServicosPage() {
                 setServicoEditando(null);
             }
         } catch (erro) {
-            console.error("Erro ao excluir serviço:", erro);
-            alert("Não foi possível excluir o serviço.");
+        console.error("Erro ao excluir serviço:", erro);
+
+        if (
+        axios.isAxiosError(erro) &&
+        typeof erro.response?.data === "string"
+        ) {
+        alert(erro.response.data);
+        } else {
+        alert("Não foi possível excluir o serviço.");
         }
+        }
+        
     }
 
     return (
